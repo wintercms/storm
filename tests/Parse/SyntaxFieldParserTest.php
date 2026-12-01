@@ -381,7 +381,6 @@ class SyntaxFieldParserTest extends TestCase
         $className = get_class($object);
         $class = new ReflectionClass($className);
         $method = $class->getMethod($name);
-        $method->setAccessible(true);
         return $method->invokeArgs($object, $params);
     }
 
@@ -390,7 +389,6 @@ class SyntaxFieldParserTest extends TestCase
         $className = get_class($object);
         $class = new ReflectionClass($className);
         $property = $class->getProperty($name);
-        $property->setAccessible(true);
         return $property->getValue($object);
     }
 
@@ -399,7 +397,6 @@ class SyntaxFieldParserTest extends TestCase
         $className = get_class($object);
         $class = new ReflectionClass($className);
         $property = $class->getProperty($name);
-        $property->setAccessible(true);
         return $property->setValue($object, $value);
     }
 }
