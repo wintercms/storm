@@ -163,7 +163,7 @@ class Router
                  * Check if parameter has been supplied and is not a default value
                  */
                 $parameterExists = array_key_exists($paramName, $parameters) &&
-                    strlen($parameters[$paramName]) &&
+                    strlen((string) $parameters[$paramName]) &&
                     $parameters[$paramName] !== $defaultValue;
 
                 /*
