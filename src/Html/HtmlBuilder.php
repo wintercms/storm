@@ -290,7 +290,7 @@ class HtmlBuilder
             return $this->nestedListing($key, $type, $value);
         }
 
-        return '<li>'.e($value).'</li>';
+        return '<li>'.e($value, false).'</li>';
     }
 
     /**
@@ -355,7 +355,7 @@ class HtmlBuilder
             $value = substr(htmlspecialchars(json_encode($value), ENT_QUOTES, 'UTF-8'), 1, -1);
         }
 
-        return $key.'="'.e($value).'"';
+        return $key.'="'.e($value, false).'"';
     }
 
     /**
@@ -436,7 +436,7 @@ class HtmlBuilder
                 break;
             }
 
-            if ($tag[0] == '&' || ord($tag) >= 0x80) {
+            if ($tag[0] == '&' || ord($tag[0]) >= 0x80) {
                 $result .= $tag;
                 $printedLength++;
             }
