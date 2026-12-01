@@ -513,9 +513,6 @@ class Resizer
                     )
                 );
         }
-
-        // Remove the resource for the resized image
-        imagedestroy($image);
     }
 
     /**

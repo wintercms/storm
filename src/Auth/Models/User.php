@@ -559,7 +559,7 @@ class User extends Model implements \Illuminate\Contracts\Auth\Authenticatable
      */
     public function setPermissionsAttribute($permissions)
     {
-        $permissions = json_decode($permissions, true) ?: [];
+        $permissions = json_decode((string) $permissions, true) ?: [];
 
         foreach ($permissions as $permission => &$value) {
             if (!in_array($value = (int) $value, $this->allowedPermissionsValues)) {
