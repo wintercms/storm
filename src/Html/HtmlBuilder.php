@@ -527,8 +527,8 @@ class HtmlBuilder
             // Remove namespaced elements (we do not need them)
             $html = preg_replace('#</*\w+:\w[^>]*>#i', "", $html);
 
-            // Remove really unwanted tags
-            $html = preg_replace('#</*(applet|meta|xml|blink|link|style|script|embed|object|iframe|frame|frameset|ilayer|layer|bgsound|title|base)[^>]*>#i', "", $html);
+            // Remove really unwanted tags, including every element whose content the browser reads as raw text
+            $html = preg_replace('#</*(applet|meta|xml|blink|link|style|script|embed|object|iframe|frame|frameset|ilayer|layer|bgsound|title|base|noscript|textarea|xmp|noembed|noframes|plaintext)[^>]*>#i', "", $html);
         }
         while ($oldHtml !== $html);
 
@@ -538,6 +538,12 @@ class HtmlBuilder
     /**
      * Removes unsafe attributes from a tag's attribute section, keeping each separator so the
      * attributes either side of a removed one do not run together.
+     *
+     * A "<" in a kept value is encoded as "&lt;", which the browser decodes back to the same value.
+     * The tag scan reads a quoted value as one unit, but when the tag itself sits inside a comment,
+     * a bogus comment, a CDATA section or a raw-text element, the browser can end that context
+     * inside the value and read the rest as markup. With no "<" left in any value, nothing after
+     * such an end can open a tag that the scan did not also see.
      */
     protected static function stripUnsafeAttributes($attributes)
     {
@@ -545,7 +551,7 @@ class HtmlBuilder
             '#' . self::ATTRIBUTE_PATTERN . '#iu',
             fn (array $attribute): string => preg_match(self::UNSAFE_ATTRIBUTE_NAME_PATTERN, $attribute[2])
                 ? $attribute[1]
-                : $attribute[0],
+                : $attribute[1] . $attribute[2] . str_replace('<', '&lt;', $attribute[3]),
             $attributes
         );
     }

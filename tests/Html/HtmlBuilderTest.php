@@ -147,6 +147,8 @@ class HtmlBuilderTest extends TestCase
             'several attributes'               => ['<img src="a.png" alt="a" title="t" width="10">'],
             'self closing tags'                => ['<br /><hr />'],
             'html entities'                    => ['a &amp; b &lt; c'],
+            'html comment'                     => ["Intro\n\n<!-- more -->\n\nBody"],
+            'comment with markup inside'       => ['<!-- <b>note</b> --><p>x</p>'],
         ];
     }
 
@@ -156,6 +158,53 @@ class HtmlBuilderTest extends TestCase
     public function testCleanPreservesSafeMarkup($html)
     {
         $this->assertEquals($html, with(new HtmlBuilder)->clean($html));
+    }
+
+    public static function contextEndingInAValueProvider()
+    {
+        $img = '<img src=x onerror=alert(1)>';
+
+        return [
+            'comment'                  => ['<!--<p title="-->' . $img . '">'],
+            'comment, entity encoded'  => ['<!--<p title="-->&#60;img src=x onerror=alert(1)>">'],
+            'noscript'                 => ['<noscript><p title="</noscript>' . $img . '"></p></noscript>'],
+            'textarea'                 => ['<textarea><p title="</textarea>' . $img . '">'],
+            'xmp'                      => ['<xmp><p title="</xmp>' . $img . '">'],
+            'noembed'                  => ['<noembed><p title="</noembed>' . $img . '">'],
+            'noframes'                 => ['<noframes><p title="</noframes>' . $img . '">'],
+            'cdata section'            => ['<svg><![CDATA[<p title="]]>' . $img . '">'],
+            'processing instruction'   => ['<?<p title=">' . $img . '">'],
+            'bogus comment'            => ['<!x <p title=">' . $img . '">'],
+            'bogus end tag'            => ['</ <p title=">' . $img . '">'],
+            'single quotes'            => ["<!--<p title='-->" . $img . "'>"],
+        ];
+    }
+
+    /**
+     * A tag inside a comment or raw-text element whose quoted value holds the end of that context:
+     * the browser reads whatever follows the end as markup, so it must not be left a tag to open.
+     *
+     * @dataProvider contextEndingInAValueProvider
+     */
+    public function testCleanLeavesNoTagInsideAValue($html)
+    {
+        $result = with(new HtmlBuilder)->clean($html);
+
+        $this->assertStringNotContainsStringIgnoringCase('<img', $result);
+    }
+
+    public function testCleanEncodesLessThanInAValue()
+    {
+        $result = with(new HtmlBuilder)->clean('<img alt="a < b" title=\'<b>\' src="x.png">');
+
+        $this->assertEquals('<img alt="a &lt; b" title=\'&lt;b>\' src="x.png">', $result);
+    }
+
+    public function testCleanRemovesRawTextElements()
+    {
+        $result = with(new HtmlBuilder)->clean('<noscript>a</noscript><textarea>b</textarea><xmp>c</xmp><noembed>d</noembed><noframes>e</noframes><plaintext>f');
+
+        $this->assertEquals('abcdef', $result);
     }
 
     public function testCleanKeepsTheAttributesSurroundingARemovedOne()
