@@ -935,4 +935,42 @@ INI;
 
         $parser->parse("a = ok\xC3\x28\nb = 1\n");
     }
+
+    public function testRenderKeepsOrdinaryKeysAndSectionNames()
+    {
+        $parser = new IniParser;
+        $data = [
+            'title' => 'Page',
+            'url' => '/a-b_c.d',
+            'account accountAlias' => ['redirect' => 'home', 'paramCode' => 'code'],
+            'viewBag' => ['localeUrl' => ['en' => '/en', 'fr' => '/fr'], 'deep' => ['one' => ['two' => 'x']]],
+        ];
+
+        $this->assertSame($data, $parser->parse($parser->render($data)));
+    }
+
+    /**
+     * @dataProvider unrenderableKeyProvider
+     */
+    public function testRenderRefusesKeysThatInjectIniSyntax(array $data)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        (new IniParser)->render($data);
+    }
+
+    public static function unrenderableKeyProvider(): array
+    {
+        return [
+            'line break in a section key' => [['viewBag' => ["code = \" \"\n;x" => '1']]],
+            'carriage return in a top-level key' => [["a\rb" => '1']],
+            'comment in a section key' => [['viewBag' => ['code = " " ;' => '1']]],
+            'equals in a top-level key' => [['a = b' => '1']],
+            'quote in a key' => [['a"b' => '1']],
+            'bracket in a section name' => [["view]\n[Bag" => ['a' => '1']]],
+            'bracket in a nested key' => [['viewBag' => ['localeUrl' => ['en]x' => '/en', 'fr' => '/fr']]]],
+            'line break in a deeply nested key' => [['viewBag' => ['deep' => ['one' => ["two\nthree" => 'x']]]]],
+            'line break in a list key' => [['viewBag' => ["list\n" => ['a', 'b']]]],
+        ];
+    }
 }

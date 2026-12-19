@@ -1,5 +1,7 @@
 <?php namespace Winter\Storm\Parse;
 
+use InvalidArgumentException;
+
 /**
  * Initialization (INI) configuration parser that uses "Winter flavoured INI",
  * with the following improvements:
@@ -341,6 +343,8 @@ class Ini
         $sections = [];
 
         foreach ($vars as $key => $value) {
+            $this->assertRenderableKey($key);
+
             if (is_array($value)) {
                 if ($this->isFinalArray($value)) {
                     foreach ($value as $_value) {
@@ -364,6 +368,25 @@ class Ini
     }
 
     /**
+     * Refuses a key or section name that INI syntax would read differently from how it was written.
+     *
+     * Keys are written unquoted, so a line break, `=`, `;`, `"`, `[` or `]` in one would end it early or start a
+     * comment, a new property or a new section: a key `a = "1"` followed by a line break and `b` renders two
+     * properties, and `a = "1" ;` renders `a` with the rest of the line commented out.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function assertRenderableKey($key): void
+    {
+        if (is_string($key) && preg_match('/[\r\n=;"\[\]]/', $key)) {
+            throw new InvalidArgumentException(sprintf(
+                'The INI key or section name %s cannot be rendered: it contains a line break or one of = ; " [ ]',
+                json_encode($key)
+            ));
+        }
+    }
+
+    /**
      * Renders section properties.
      * @param array $vars
      * @return string
@@ -373,6 +396,8 @@ class Ini
         $content = '';
 
         foreach ($vars as $key => $value) {
+            $this->assertRenderableKey($key);
+
             if (is_array($value)) {
                 if ($this->isFinalArray($value)) {
                     foreach ($value as $_value) {
@@ -412,6 +437,8 @@ class Ini
         $results = [];
 
         foreach ($array as $key => $value) {
+            $this->assertRenderableKey($key);
+
             if (is_array($value)) {
                 if ($this->isFinalArray($value)) {
                     $results[$prepend.$key] = $value;
