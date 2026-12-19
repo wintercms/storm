@@ -942,8 +942,15 @@ INI;
         $data = [
             'title' => 'Page',
             'url' => '/a-b_c.d',
+            "it's" => 'fine as a property name',
+            'true' => ['as a section name' => 'x'],
+            'a=b' => ['p' => 'x'],
             'account accountAlias' => ['redirect' => 'home', 'paramCode' => 'code'],
-            'viewBag' => ['localeUrl' => ['en' => '/en', 'fr' => '/fr'], 'deep' => ['one' => ['two' => 'x']]],
+            'viewBag' => [
+                'localeUrl' => ['en' => '/en', 'fr' => '/fr', 'a=b' => '/x'],
+                'deep' => ['one' => ['two' => 'x', ' spaced' => 'y', 'null' => 'z']],
+                'null' => ['as', 'a', 'list'],
+            ],
         ];
 
         $this->assertSame($data, $parser->parse($parser->render($data)));
@@ -952,7 +959,7 @@ INI;
     /**
      * @dataProvider unrenderableKeyProvider
      */
-    public function testRenderRefusesKeysThatInjectIniSyntax(array $data)
+    public function testRenderRefusesKeysThatWouldNotReadBackAsWritten(array $data)
     {
         $this->expectException(\InvalidArgumentException::class);
 
@@ -964,11 +971,27 @@ INI;
         return [
             'line break in a section key' => [['viewBag' => ["code = \" \"\n;x" => '1']]],
             'carriage return in a top-level key' => [["a\rb" => '1']],
+            'vertical tab in a key' => [['title' => 'original', "x\x0Btitle" => 'replacement']],
+            'form feed in a key' => [['title' => 'original', "x\x0Ctitle" => 'replacement']],
+            'next line in a key' => [['title' => 'original', "x\u{85}title" => 'replacement']],
+            'line separator in a key' => [['title' => 'original', "x\u{2028}title" => 'replacement']],
+            'paragraph separator in a section name' => [["view\u{2029}Bag" => ['a' => '1']]],
             'comment in a section key' => [['viewBag' => ['code = " " ;' => '1']]],
-            'equals in a top-level key' => [['a = b' => '1']],
+            'equals in a property name' => [['a = b' => '1']],
+            'equals in a list name' => [['list=x' => ['a', 'b']]],
             'quote in a key' => [['a"b' => '1']],
+            'pipe in a property name' => [['a|b' => 'x']],
+            'pipe in a section key' => [['s' => ['a|b' => 'x']]],
+            'leading space in a property name' => [['k' => '1', ' lead' => 'x']],
+            'trailing space in a property name' => [['k' => '1', 'trail ' => 'x']],
+            'reserved word as a property name' => [['k' => '1', 'null' => 'x']],
+            'reserved word as a section key' => [['s' => ['k' => '1', 'TRUE' => 'x']]],
+            'reserved character in a property name' => [['k' => '1', 'a&b' => 'x']],
+            'apostrophe in a section name' => [["it's" => ['p' => 'x']]],
             'bracket in a section name' => [["view]\n[Bag" => ['a' => '1']]],
             'bracket in a nested key' => [['viewBag' => ['localeUrl' => ['en]x' => '/en', 'fr' => '/fr']]]],
+            'reserved word as a first array key' => [['s' => ['root' => ['true' => 'x', 'c' => 'y']]]],
+            'leading space in a first array key' => [['s' => ['root' => [' lead' => 'x', 'c' => 'y']]]],
             'line break in a deeply nested key' => [['viewBag' => ['deep' => ['one' => ["two\nthree" => 'x']]]]],
             'line break in a list key' => [['viewBag' => ["list\n" => ['a', 'b']]]],
         ];
