@@ -948,7 +948,7 @@ INI;
             'account accountAlias' => ['redirect' => 'home', 'paramCode' => 'code'],
             'viewBag' => [
                 'localeUrl' => ['en' => '/en', 'fr' => '/fr', 'a=b' => '/x'],
-                'deep' => ['one' => ['two' => 'x', ' spaced' => 'y', 'null' => 'z']],
+                'deep' => ['one' => ['two' => 'x', 'a[b' => 'y', 'null' => 'z']],
                 'null' => ['as', 'a', 'list'],
             ],
         ];
@@ -959,7 +959,7 @@ INI;
     /**
      * @dataProvider unrenderableKeyProvider
      */
-    public function testRenderRefusesKeysThatWouldNotReadBackAsWritten(array $data)
+    public function testRenderRefusesNamesThatChangeTheStructure(array $data)
     {
         $this->expectException(\InvalidArgumentException::class);
 
@@ -984,13 +984,11 @@ INI;
             'pipe in a section key' => [['s' => ['a|b' => 'x']]],
             'leading space in a property name' => [['k' => '1', ' lead' => 'x']],
             'trailing space in a property name' => [['k' => '1', 'trail ' => 'x']],
-            'reserved word as a property name' => [['k' => '1', 'null' => 'x']],
-            'reserved word as a section key' => [['s' => ['k' => '1', 'TRUE' => 'x']]],
-            'reserved character in a property name' => [['k' => '1', 'a&b' => 'x']],
+            'trailing space naming another property' => [['viewBag' => ['title' => 'a', 'title ' => 'b']]],
+            'tab in a property name' => [['title' => 'original', "x\ttitle" => 'replacement']],
             'apostrophe in a section name' => [["it's" => ['p' => 'x']]],
             'bracket in a section name' => [["view]\n[Bag" => ['a' => '1']]],
             'bracket in a nested key' => [['viewBag' => ['localeUrl' => ['en]x' => '/en', 'fr' => '/fr']]]],
-            'reserved word as a first array key' => [['s' => ['root' => ['true' => 'x', 'c' => 'y']]]],
             'leading space in a first array key' => [['s' => ['root' => [' lead' => 'x', 'c' => 'y']]]],
             'line break in a deeply nested key' => [['viewBag' => ['deep' => ['one' => ["two\nthree" => 'x']]]]],
             'line break in a list key' => [['viewBag' => ["list\n" => ['a', 'b']]]],

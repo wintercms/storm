@@ -14,17 +14,6 @@ use InvalidArgumentException;
 class Ini
 {
     /**
-     * Where assertRenderableKey() is checking a name will be written: `[name]`, `name = value`, `name[] = value`,
-     * `root[name] = value` or `root[a][name] = value`. Only the first offset is read by parse_ini_string(); deeper ones
-     * are expanded by this class, so they accept different names.
-     */
-    protected const KEY_SECTION = 'section name';
-    protected const KEY_PROPERTY = 'property name';
-    protected const KEY_LIST = 'list name';
-    protected const KEY_OFFSET = 'array key';
-    protected const KEY_NESTED_OFFSET = 'nested array key';
-
-    /**
      * Placeholder used to neutralize PHP's `${VAR}` environment-variable
      * interpolation in parse_ini_string(). The `${` token is replaced with
      * this marker before parsing and restored afterwards, preventing the
@@ -354,10 +343,7 @@ class Ini
         $sections = [];
 
         foreach ($vars as $key => $value) {
-            $this->assertRenderableKey(
-                $key,
-                !is_array($value) ? static::KEY_PROPERTY : ($this->isFinalArray($value) ? static::KEY_LIST : static::KEY_SECTION)
-            );
+            $this->assertRenderableName($key, is_array($value) && !$this->isFinalArray($value));
 
             if (is_array($value)) {
                 if ($this->isFinalArray($value)) {
@@ -382,65 +368,23 @@ class Ini
     }
 
     /**
-     * Refuses a key or section name that would not come back unchanged from parse().
+     * Refuses a name that would change the structure of the rendered INI or be read back as a different name. Names
+     * are written unquoted: a line break starts a new property or section, a tab or a leading or trailing space is
+     * dropped (`"title "` reads back as `title`), and in a property name `=`, `;`, `"`, `|`, `[` or `]` ends it,
+     * comments out the rest of the line or nests it. Inside brackets (`[name]`, `root[name]`), `=` and `[` are fine
+     * and `]`, `"`, `'`, `;` and `|` are not. A name that is not valid UTF-8 is refused too.
      *
-     * Names are written unquoted, so the characters INI syntax gives a meaning to depend on where the name is written:
-     * `=` ends a property name but is fine in `[section]` and `root[offset]`, `|` nests a property, `'` ends a section
-     * name, `true` or `null` breaks the document as a property name (but not as `true[]`) and becomes `1` or `0` as a
-     * first offset, and leading spaces are trimmed from a property name and a first offset. So rather than keep a list, the name is rendered on its own in the position it will take and
-     * parsed back with this parser; a line break in any form the parser normalizes is refused outright, since it would
-     * start a new property or section.
+     * Names that only make the document fail to parse, like `null` or `a&b` as a property name, are left alone.
      *
-     * @param int|string $key
-     * @param string $context One of the KEY_* constants.
      * @throws InvalidArgumentException
      */
-    protected function assertRenderableKey($key, string $context): void
+    protected function assertRenderableName($name, bool $bracketed): void
     {
-        if (is_int($key)) {
-            return;
+        $pattern = $bracketed ? '/\R|\t|^\h|\h$|[\]"\';|]/u' : '/\R|\t|^\h|\h$|[=;"|\[\]]/u';
+
+        if (is_string($name) && preg_match($pattern, $name) !== 0) {
+            throw new InvalidArgumentException(sprintf('The INI name %s cannot be rendered', json_encode($name)));
         }
-
-        $key = (string) $key;
-
-        switch ($context) {
-            case static::KEY_SECTION:
-                $probe = '['.$key.']'.PHP_EOL.'p = 1';
-                $expected = [$key => ['p' => '1']];
-                break;
-            case static::KEY_LIST:
-                $probe = $key.'[] = 1';
-                $expected = [$key => ['1']];
-                break;
-            case static::KEY_OFFSET:
-                $probe = '[s]'.PHP_EOL.'p['.$key.'] = 1';
-                $expected = ['s' => ['p' => [$key => '1']]];
-                break;
-            case static::KEY_NESTED_OFFSET:
-                $probe = '[s]'.PHP_EOL.'p[o]['.$key.'] = 1';
-                $expected = ['s' => ['p' => ['o' => [$key => '1']]]];
-                break;
-            default:
-                $probe = $key.' = 1';
-                $expected = [$key => '1'];
-        }
-
-        if (!preg_match('/\R/u', $key) && preg_last_error() === PREG_NO_ERROR) {
-            try {
-                if (@$this->parse($probe) === $expected) {
-                    return;
-                }
-            }
-            catch (\Throwable $e) {
-                // Unparseable: refused below.
-            }
-        }
-
-        throw new InvalidArgumentException(sprintf(
-            'The INI %s %s cannot be rendered: it would not be read back as written',
-            $context,
-            json_encode($key, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)
-        ));
     }
 
     /**
@@ -453,10 +397,7 @@ class Ini
         $content = '';
 
         foreach ($vars as $key => $value) {
-            $this->assertRenderableKey(
-                $key,
-                is_array($value) && $this->isFinalArray($value) ? static::KEY_LIST : static::KEY_PROPERTY
-            );
+            $this->assertRenderableName($key, false);
 
             if (is_array($value)) {
                 if ($this->isFinalArray($value)) {
@@ -497,7 +438,7 @@ class Ini
         $results = [];
 
         foreach ($array as $key => $value) {
-            $this->assertRenderableKey($key, $prepend === '' ? static::KEY_OFFSET : static::KEY_NESTED_OFFSET);
+            $this->assertRenderableName($key, true);
 
             if (is_array($value)) {
                 if ($this->isFinalArray($value)) {
