@@ -4,7 +4,6 @@ use Winter\Storm\Support\Arr;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\App;
 use Illuminate\Database\Query\Builder as QueryBuilderBase;
-use Illuminate\Database\Query\Expression;
 
 class QueryBuilder extends QueryBuilderBase
 {
@@ -98,15 +97,43 @@ class QueryBuilder extends QueryBuilderBase
      */
     public function get($columns = ['*'])
     {
-        if ($this->cachingDuplicates()) {
-            return $this->getDuplicateCached($columns);
+        return $this->onceWithColumns(Arr::wrap($columns), function () use ($columns) {
+            if ($this->cachingDuplicates()) {
+                return $this->getDuplicateCached($columns);
+            }
+
+            if (!is_null($this->cacheMinutes)) {
+                return $this->getCached($columns);
+            }
+
+            return parent::get($columns);
+        });
+    }
+
+    /**
+     * Execute the given callback while selecting the given columns.
+     *
+     * Reimplemented here because Laravel 13 inlined and removed this internal
+     * helper from the base query builder; our get() override still relies on it
+     * to produce the correct SQL before the memory cache hashes the query.
+     *
+     * @param  array  $columns
+     * @param  callable  $callback
+     * @return mixed
+     */
+    protected function onceWithColumns($columns, $callback)
+    {
+        $original = $this->columns;
+
+        if (is_null($original)) {
+            $this->columns = $columns;
         }
 
-        if (!is_null($this->cacheMinutes)) {
-            return $this->getCached($columns);
-        }
+        $result = $callback();
 
-        return parent::get($columns);
+        $this->columns = $original;
+
+        return $result;
     }
 
     /**
@@ -120,15 +147,14 @@ class QueryBuilder extends QueryBuilderBase
         $cache = MemoryCache::instance();
 
         if ($cache->has($this)) {
-            $results = collect($cache->get($this));
+            return collect($cache->get($this));
         }
-        else {
-            $results = !is_null($this->cacheMinutes)
-                ? $this->getCached($columns)
-                : parent::get($columns);
 
-            $cache->put($this, $results->all());
-        }
+        $results = !is_null($this->cacheMinutes)
+            ? $this->getCached($columns)
+            : parent::get($columns);
+
+        $cache->put($this, $results->all());
 
         return $results;
     }
@@ -144,7 +170,7 @@ class QueryBuilder extends QueryBuilderBase
         // If the query is requested to be cached, we will cache it using a unique key
         // for this database connection and query statement, including the bindings
         // that are used on this query, providing great convenience when caching.
-        list($key, $minutes) = $this->getCacheInfo();
+        [$key, $minutes] = $this->getCacheInfo();
 
         $cache = $this->getCache();
 
@@ -155,8 +181,7 @@ class QueryBuilder extends QueryBuilderBase
         // and if we have minutes we will use the typical remember function here.
         if (is_int($minutes) && $minutes < 0) {
             $results = $cache->rememberForever($key, $callback);
-        }
-        else {
+        } else {
             if (is_int($minutes)) {
                 $expiresAt = now()->addMinutes($minutes);
             } else {
@@ -395,64 +420,5 @@ class QueryBuilder extends QueryBuilderBase
         $this->concats[$as] = $parts;
 
         return $this;
-    }
-
-    /**
-     * Get the count of the total records for the paginator.
-     *
-     * @param  array  $columns
-     * @return int
-     */
-    public function getCountForPagination($columns = ['*'])
-    {
-        $results = $this->runPaginationCountQuery($columns);
-
-        // Once we have run the pagination count query, we will get the resulting count and
-        // take into account what type of query it was. When there is a group by we will
-        // just return the count of the entire results set since that will be correct.
-        if (!isset($results[0])) {
-            return 0;
-        } elseif (is_object($results[0])) {
-            return (int) $results[0]->aggregate;
-        }
-
-        return (int) array_change_key_case((array) $results[0])['aggregate'];
-    }
-
-    /**
-     * Run a pagination count query.
-     *
-     * @param array $columns
-     * @return array
-     */
-    protected function runPaginationCountQuery($columns = ['*'])
-    {
-        if ($this->groups || $this->havings) {
-            $clone = $this->cloneForPaginationCount();
-
-            if (empty($clone->columns) && !empty($this->joins)) {
-                $clone->select($this->from . '.*');
-            }
-
-            return $this->newQuery()
-                ->from($clone, $this->grammar->wrap('aggregate_table'))
-                ->mergeBindings($clone)
-                ->setAggregate('count', $this->withoutSelectAliases($columns))
-                ->get()
-                ->all();
-        }
-
-        return parent::runPaginationCountQuery($columns);
-    }
-
-    /**
-     * Clone the existing query instance for usage in a pagination subquery.
-     *
-     * @return self
-     */
-    protected function cloneForPaginationCount()
-    {
-        return $this->cloneWithout(['orders', 'limit', 'offset'])
-            ->cloneWithoutBindings(['order']);
     }
 }

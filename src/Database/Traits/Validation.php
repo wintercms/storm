@@ -331,7 +331,7 @@ trait Validation
 
             $translatedAttributeNames = [];
             foreach ($attributeNames as $attribute => $attributeName) {
-                $translatedAttributeNames[$attribute] = Lang::get($attributeName);
+                $translatedAttributeNames[$attribute] = $attributeName !== null ? Lang::get($attributeName) : null;
             }
 
             $attributeNames = $translatedAttributeNames;

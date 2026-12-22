@@ -41,7 +41,6 @@ class TestCase extends TestbenchTestCase
         $className = get_class($object);
         $class = new ReflectionClass($className);
         $method = $class->getMethod($name);
-        $method->setAccessible(true);
         return $method->invokeArgs($object, $params);
     }
 

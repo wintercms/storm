@@ -7,7 +7,14 @@ parameters:
         - src
     level: 5
     ignoreErrors:
-        - identifier: trait.unused
+        -
+            message: '#Anonymous function should return static\(.*\) but returns static\(.*\)#'
+            path: src/Support/Traits/Singleton.php
+            reportUnmatched: false
+
+        -
+            identifier: trait.unused
+
     excludePaths:
         # Exclude PHP Parser files
         - src/Parse/PHP/ArrayFile.php
@@ -18,3 +25,5 @@ parameters:
         - src/Auth/Migrations
         - src/Database/Migrations
     treatPhpDocTypesAsCertain: false
+    stubFiles:
+        - tests/stubs/PackageManifest.stub
