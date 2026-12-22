@@ -1,5 +1,7 @@
 <?php namespace Winter\Storm\Parse;
 
+use InvalidArgumentException;
+
 /**
  * Initialization (INI) configuration parser that uses "Winter flavoured INI",
  * with the following improvements:
@@ -341,6 +343,8 @@ class Ini
         $sections = [];
 
         foreach ($vars as $key => $value) {
+            $this->assertRenderableName($key, is_array($value) && !$this->isFinalArray($value));
+
             if (is_array($value)) {
                 if ($this->isFinalArray($value)) {
                     foreach ($value as $_value) {
@@ -364,6 +368,26 @@ class Ini
     }
 
     /**
+     * Refuses a name that would change the structure of the rendered INI or be read back as a different name. Names
+     * are written unquoted: a line break starts a new property or section, a tab or a leading or trailing space is
+     * dropped (`"title "` reads back as `title`), and in a property name `=`, `;`, `"`, `|`, `[` or `]` ends it,
+     * comments out the rest of the line or nests it. Inside brackets (`[name]`, `root[name]`), `=` and `[` are fine
+     * and `]`, `"`, `'`, `;` and `|` are not. A name that is not valid UTF-8 is refused too.
+     *
+     * Names that only make the document fail to parse, like `null` or `a&b` as a property name, are left alone.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function assertRenderableName($name, bool $bracketed): void
+    {
+        $pattern = $bracketed ? '/\R|\t|^\h|\h$|[\]"\';|]/u' : '/\R|\t|^\h|\h$|[=;"|\[\]]/u';
+
+        if (is_string($name) && preg_match($pattern, $name) !== 0) {
+            throw new InvalidArgumentException(sprintf('The INI name %s cannot be rendered', json_encode($name)));
+        }
+    }
+
+    /**
      * Renders section properties.
      * @param array $vars
      * @return string
@@ -373,6 +397,8 @@ class Ini
         $content = '';
 
         foreach ($vars as $key => $value) {
+            $this->assertRenderableName($key, false);
+
             if (is_array($value)) {
                 if ($this->isFinalArray($value)) {
                     foreach ($value as $_value) {
@@ -412,6 +438,8 @@ class Ini
         $results = [];
 
         foreach ($array as $key => $value) {
+            $this->assertRenderableName($key, true);
+
             if (is_array($value)) {
                 if ($this->isFinalArray($value)) {
                     $results[$prepend.$key] = $value;

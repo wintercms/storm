@@ -15,6 +15,8 @@ class Helper
      */
     public static function normalizeUrl($url)
     {
+        $url = (string) $url;
+
         if (substr($url, 0, 1) != '/') {
             $url = '/'.$url;
         }
