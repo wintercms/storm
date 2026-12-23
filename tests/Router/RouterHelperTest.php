@@ -92,5 +92,12 @@ class RouterHelperTest extends TestCase
 
         $value = Helper::replaceParameters(['longer_param'=>'replacement'], 'Non-URL string: contains :longer_param, :other_param, and non-param colon');
         $this->assertEquals('Non-URL string: contains replacement, :other_param, and non-param colon', $value);
+
+        // A parameter name that is the start of another one only replaces itself
+        $value = Helper::replaceParameters(['category' => 'news', 'category_id' => 5], 'blog/:category/:category_id');
+        $this->assertEquals('blog/news/5', $value);
+
+        $value = Helper::replaceParameters(['id' => 7], 'posts/:id/:id_hash');
+        $this->assertEquals('posts/7/:id_hash', $value);
     }
 }
