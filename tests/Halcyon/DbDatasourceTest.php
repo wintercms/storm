@@ -439,6 +439,14 @@ class DbDatasourceTest extends DbTestCase
         );
     }
 
+    public function testMakeCacheKeyIsScopedToTheSourceAndTable()
+    {
+        $key = $this->datasource->makeCacheKey('pages/index.htm');
+
+        $this->assertNotSame($key, (new DbDatasource('other', self::TABLE))->makeCacheKey('pages/index.htm'));
+        $this->assertNotSame($key, (new DbDatasource('test', 'other_table'))->makeCacheKey('pages/index.htm'));
+    }
+
     public function testGetPostProcessor()
     {
         $this->assertInstanceOf(Processor::class, $this->datasource->getPostProcessor());

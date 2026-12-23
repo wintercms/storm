@@ -46,7 +46,7 @@
         "symfony/console": "^7.2",
         "symfony/process": "^7.1",
         "symfony/yaml": "^6.4|^7.0",
-        "twig/twig": "^3.21",
+        "twig/twig": "^3.27",
         "wikimedia/less.php": "^5.0",
         "wikimedia/minify": "~2.2",
         "winter/laravel-config-writer": "^1.2.0"
@@ -104,18 +104,6 @@
     "extra": {
         "branch-alias": {
             "dev-master": "1.0-dev"
-        }
-    },
-    "config": {
-        "policy": {
-            "advisories": {
-                "ignore": {
-                    "laravel/framework": {
-                        "on-audit": false,
-                        "reason": "Winter CMS 1.2 requires Laravel 9"
-                    }
-                }
-            }
         }
     },
     "minimum-stability": "dev",

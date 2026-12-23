@@ -340,6 +340,16 @@ class FileDatasourceTest extends TestCase
         );
     }
 
+    public function testMakeCacheKeyIsScopedToTheBasePath()
+    {
+        $other = new FileDatasource($this->basePath . '/other', $this->files);
+
+        $this->assertNotSame(
+            $this->datasource->makeCacheKey('pages/home.htm'),
+            $other->makeCacheKey('pages/home.htm')
+        );
+    }
+
     public function testGetPostProcessor()
     {
         $this->assertInstanceOf(Processor::class, $this->datasource->getPostProcessor());
