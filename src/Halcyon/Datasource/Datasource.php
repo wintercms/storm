@@ -78,7 +78,7 @@ abstract class Datasource implements DatasourceInterface
      */
     public function makeCacheKey(string $name = ''): string
     {
-        return hash('crc32b', $name);
+        return hash('crc32b', $this->getPathsCacheKey() . '-' . $name);
     }
 
     /**
