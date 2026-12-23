@@ -164,8 +164,10 @@ class Str extends StrHelper
             $indexes[] = 0;
         }
 
+        $pattern = '/(.*?)' . preg_quote($str . $separator, '/') . '(\d*$)/';
+
         foreach ($items as $item) {
-            if (!preg_match('/(.*?)' . $str . $separator . '(\d*$)/', $item, $matches)) {
+            if (!preg_match($pattern, $item, $matches)) {
                 continue;
             }
 
