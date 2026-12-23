@@ -13,6 +13,8 @@ class HalcyonCacheTest extends TestCase
 
     protected $targetFile;
 
+    protected $themesPath;
+
     public function setUp(): void
     {
         parent::setUp();
@@ -41,6 +43,9 @@ class HalcyonCacheTest extends TestCase
     public function tearDown(): void
     {
         @unlink($this->targetFile);
+        if ($this->themesPath) {
+            (new Filesystem)->deleteDirectory($this->themesPath);
+        }
         Model::unsetCacheManager();
 
         parent::tearDown();
@@ -76,5 +81,49 @@ class HalcyonCacheTest extends TestCase
         $this->assertEquals('hello', HalcyonTestPage::remember(10)->find('home')->title);
 
         $this->assertEquals(1, $this->datasource->selectOneCalls);
+    }
+
+    public function testDatasourcesWithIdenticallyNamedTemplatesDoNotShareCacheEntries()
+    {
+        $this->useTwoThemesWithMatchingModificationTimes();
+
+        $this->assertSame('<p>First</p>', HalcyonTestPage::on('first')->remember(10)->find('home')->markup);
+        $this->assertSame('<p>Second</p>', HalcyonTestPage::on('second')->remember(10)->find('home')->markup);
+
+        // A new request starts with an empty memory cache and reads the external cache store
+        Model::getCacheManager()->driver()->flushInternalCache();
+        $this->assertSame('<p>First</p>', HalcyonTestPage::on('first')->remember(10)->find('home')->markup);
+        $this->assertSame('<p>Second</p>', HalcyonTestPage::on('second')->remember(10)->find('home')->markup);
+    }
+
+    /**
+     * Modification times are only compared when a single template is selected, so nothing else
+     * would stop a cached list from being served to another datasource.
+     */
+    public function testDatasourcesDoNotShareCachedLists()
+    {
+        $this->useTwoThemesWithMatchingModificationTimes();
+
+        $this->assertSame(['<p>First</p>'], HalcyonTestPage::on('first')->remember(10)->get()->pluck('markup')->all());
+        $this->assertSame(['<p>Second</p>'], HalcyonTestPage::on('second')->remember(10)->get()->pluck('markup')->all());
+    }
+
+    protected function useTwoThemesWithMatchingModificationTimes(): void
+    {
+        $this->themesPath = sys_get_temp_dir() . '/halcyon-cache-' . bin2hex(random_bytes(4));
+
+        $files = new Filesystem;
+        $modified = time() - 60;
+        $datasources = [];
+
+        foreach (['first' => 'First', 'second' => 'Second'] as $theme => $title) {
+            $files->makeDirectory($this->themesPath . '/' . $theme . '/pages', 0755, true);
+            $files->put($this->themesPath . '/' . $theme . '/pages/home.htm', "<p>$title</p>");
+            touch($this->themesPath . '/' . $theme . '/pages/home.htm', $modified);
+
+            $datasources[$theme] = new FileDatasource($this->themesPath . '/' . $theme, $files);
+        }
+
+        Model::setDatasourceResolver(new Resolver($datasources));
     }
 }
