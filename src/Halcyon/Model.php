@@ -754,7 +754,9 @@ class Model extends Extendable implements ModelInterface, ArrayAccess, Arrayable
      */
     protected function mutateAttributeForArray($key, $value)
     {
-        $value = $this->mutateAttribute($key, $value);
+        if ($this->hasGetMutator($key)) {
+            $value = $this->mutateAttribute($key, $value);
+        }
 
         return $value instanceof Arrayable ? $value->toArray() : $value;
     }
