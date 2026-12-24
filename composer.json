@@ -104,8 +104,19 @@
             "advisories": {
                 "ignore": {
                     "laravel/framework": {
+                        "constraint": "^9.0",
                         "on-audit": false,
                         "reason": "Winter CMS 1.2 requires Laravel 9"
+                    },
+                    "laravel/serializable-closure": {
+                        "constraint": "^1.0",
+                        "on-audit": false,
+                        "reason": "Winter CMS 1.2 requires Laravel 9, which requires serializable-closure 1"
+                    },
+                    "nesbot/carbon": {
+                        "constraint": "^2.0",
+                        "on-audit": false,
+                        "reason": "Winter CMS 1.2 requires Laravel 9, which requires Carbon 2"
                     }
                 }
             }

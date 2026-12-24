@@ -19,7 +19,7 @@ cell 2.1 | cell 2.2
 
 ---
 
-Not a table.
+Is a table.
 header 1
 :-------
 cell 1.1
