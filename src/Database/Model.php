@@ -1,11 +1,12 @@
 <?php namespace Winter\Storm\Database;
 
-use Illuminate\Support\Facades\Cache;
 use Closure;
 use DateTimeInterface;
 use Exception;
+use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Collection as CollectionBase;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 use Winter\Storm\Argon\Argon;
 use Winter\Storm\Support\Arr;
