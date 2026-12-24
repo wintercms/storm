@@ -248,4 +248,23 @@ class RouterTest extends TestCase
         $result = $router->url('portfolioPage', ['year' => 'default', 'category' => 'noCategory', 'budget' => '200-500']);
         $this->assertEquals('/portfolio/default/noCategory/200-500', $result);
     }
+
+    public function testUrlFromResolvedOptionalWildcardParameters()
+    {
+        $pattern = '/some/:dest|^destinations$|^world$|^countries$/:region?*';
+        $router = new Router();
+        $parameters = [];
+
+        $rule = $router->route('regionalDestinations', $pattern);
+        $this->assertTrue($rule->resolveUrl('some/destinations/central-america/belize/', $parameters));
+        $this->assertSame([
+            'dest' => 'destinations',
+            'region' => 'central-america/belize',
+        ], $parameters);
+
+        $this->assertEquals(
+            '/some/destinations/central-america/belize',
+            $router->url('regionalDestinations', $parameters)
+        );
+    }
 }
