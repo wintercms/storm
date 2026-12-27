@@ -95,7 +95,12 @@ class Helper
                 continue;
             }
 
-            $string = str_replace(':'.$column, urlencode((string) $object->{$column}), $string);
+            // Match the whole name, so that `:category` leaves `:category_id` alone
+            $string = preg_replace(
+                '/:' . preg_quote($column, '/') . '(?!\w)/',
+                urlencode((string) $object->{$column}),
+                $string
+            );
         }
 
         return $string;
