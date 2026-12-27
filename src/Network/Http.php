@@ -304,7 +304,8 @@ class Http
                 curl_setopt($curl, CURLOPT_POSTFIELDS, $this->getRequestData());
             }
             elseif ($this->method == self::METHOD_GET) {
-                curl_setopt($curl, CURLOPT_URL, $this->url . '?' . $this->getRequestData());
+                $separator = str_contains($this->url, '?') ? $this->argumentSeparator : '?';
+                curl_setopt($curl, CURLOPT_URL, $this->url . $separator . $this->getRequestData());
             }
         }
 

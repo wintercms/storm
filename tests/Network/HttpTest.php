@@ -221,4 +221,14 @@ class HttpTest extends TestCase
     //     $this->assertEquals('200', $http->headers['HTTP/2']);
     //     $this->assertStringContainsString('text/html', $http->headers['content-type']);
     // }
+
+    public function testGetDataIsAppendedToAnExistingQueryString()
+    {
+        // Port 1 refuses the connection; only the requested URL is under test
+        $http = Http::make('http://127.0.0.1:1/search?lang=en', 'GET')->data('q', 'winter')->send();
+        $this->assertSame('http://127.0.0.1:1/search?lang=en&q=winter', $http->info['url']);
+
+        $http = Http::make('http://127.0.0.1:1/search', 'GET')->data('q', 'winter')->send();
+        $this->assertSame('http://127.0.0.1:1/search?q=winter', $http->info['url']);
+    }
 }
