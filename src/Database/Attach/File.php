@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use Stringable;
 use Symfony\Component\HttpFoundation\File\File as FileObj;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -71,6 +72,11 @@ class File extends Model
      * @var string[] The attributes that should be cast to JSON
      */
     protected $jsonable = ['metadata'];
+
+    /**
+     * @var string[] Resize modes a thumbnail can be generated with, matching those the resizer supports.
+     */
+    public static $thumbModes = ['exact', 'portrait', 'landscape', 'auto', 'crop', 'fit'];
 
     /**
      * @var string[] Known image extensions.
@@ -372,6 +378,10 @@ class File extends Model
      */
     public function outputThumb($width, $height, $options = [], $returnResponse = false)
     {
+        // getThumb() stores the thumbnail under integer sizes, so the same values are needed to read it back
+        $width = (int) $width;
+        $height = (int) $height;
+
         $disposition = array_get($options, 'disposition', 'inline');
         $options = $this->getDefaultThumbOptions($options);
         $this->getThumb($width, $height, $options);
@@ -728,7 +738,12 @@ class File extends Model
 
         $options = array_merge($defaultOptions, $override);
 
-        $options['mode'] = strtolower($options['mode']);
+        /*
+         * The mode is part of the thumbnail's filename, so only the modes the resizer supports are kept. Anything else could only ever produce the broken image placeholder.
+         */
+        $mode = $options['mode'];
+        $mode = is_string($mode) || $mode instanceof Stringable ? strtolower((string) $mode) : 'auto';
+        $options['mode'] = in_array($mode, static::$thumbModes, true) ? $mode : 'auto';
 
         if (strtolower($options['extension']) == 'auto') {
             $options['extension'] = $this->getExtension();
