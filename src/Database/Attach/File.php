@@ -378,6 +378,10 @@ class File extends Model
      */
     public function outputThumb($width, $height, $options = [], $returnResponse = false)
     {
+        // getThumb() stores the thumbnail under integer sizes, so the same values are needed to read it back
+        $width = (int) $width;
+        $height = (int) $height;
+
         $disposition = array_get($options, 'disposition', 'inline');
         $options = $this->getDefaultThumbOptions($options);
         $this->getThumb($width, $height, $options);
