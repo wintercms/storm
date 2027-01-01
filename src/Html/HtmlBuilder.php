@@ -483,16 +483,21 @@ class HtmlBuilder
     }
 
     /**
-     * Matches one HTML attribute: the separators before its name (1), the name (2), and the value
-     * with its equals sign, if any (3). A quoted value is consumed whole, including any ">" inside
-     * it. The separators include "=" so that a stray one cannot strand the rest of the scan.
+     * Matches the opening of a start tag up to the end of its name, as an HTML tokenizer reads it.
      */
-    protected const ATTRIBUTE_PATTERN = '([\x00-\x20\/=]*+)([^\x00-\x20=\/>]++)((?:[\x00-\x20]*+=[\x00-\x20]*+(?:"[^"]*+"|\'[^\']*+\'|[^\x00-\x20>]*+))?)';
+    protected const TAG_NAME_PATTERN = '<[a-z][^\x09\x0A\x0C\x0D\x20\/>]*+';
 
     /**
-     * Attribute names that are never safe to keep.
+     * Matches one HTML attribute: the separators before its name (1), the name (2), and the value with its equals sign, if any (3). A quoted value is consumed whole, including any ">" inside it.
+     *
+     * This follows the HTML tokenizer, so that both agree on where each value starts and ends. Only tab, line feed, form feed, carriage return and space are whitespace: any other control character is part of the name or unquoted value it appears in. An "=" where a name is expected is the first character of that name.
      */
-    protected const UNSAFE_ATTRIBUTE_NAME_PATTERN = '#^(?:on\w*|xmlns(?::[\w\-]+)?|style)$#i';
+    protected const ATTRIBUTE_PATTERN = '([\x09\x0A\x0C\x0D\x20\/]*+)(=[^\x09\x0A\x0C\x0D\x20=\/>]*+|[^\x09\x0A\x0C\x0D\x20=\/>]++)((?:[\x09\x0A\x0C\x0D\x20]*+=[\x09\x0A\x0C\x0D\x20]*+(?:"[^"]*+"|\'[^\']*+\'|[^\x09\x0A\x0C\x0D\x20>]*+))?)';
+
+    /**
+     * Attribute names that are never safe to keep, including when a control character or "=" sits beside them in the name.
+     */
+    protected const UNSAFE_ATTRIBUTE_NAME_PATTERN = '#(?:^|[\x00-\x20=])(?:on\w*|xmlns(?::[\w\-]+)?|style)(?:[\x00-\x20]|$)#i';
 
     /**
      * Cleans HTML to prevent most XSS attacks.
@@ -513,7 +518,7 @@ class HtmlBuilder
             // Remove event handler, xmlns and style attributes from every tag. Styles are
             // included for IE's expression() support.
             $html = preg_replace_callback(
-                '#(<[a-z][^\x00-\x20\/>]*+)((?:' . self::ATTRIBUTE_PATTERN . ')*+)#iu',
+                '#(' . self::TAG_NAME_PATTERN . ')((?:' . self::ATTRIBUTE_PATTERN . ')*+)#iu',
                 fn (array $tag): string => $tag[1] . static::stripUnsafeAttributes($tag[2]),
                 $html
             );
@@ -539,11 +544,9 @@ class HtmlBuilder
      * Removes unsafe attributes from a tag's attribute section, keeping each separator so the
      * attributes either side of a removed one do not run together.
      *
-     * A "<" in a kept value is encoded as "&lt;", which the browser decodes back to the same value.
-     * The tag scan reads a quoted value as one unit, but when the tag itself sits inside a comment,
-     * a bogus comment, a CDATA section or a raw-text element, the browser can end that context
-     * inside the value and read the rest as markup. With no "<" left in any value, nothing after
-     * such an end can open a tag that the scan did not also see.
+     * A "<" in a kept attribute is encoded as "&lt;", which the browser decodes back to the same value. One in a name is encoded too, as no valid name holds it.
+     *
+     * The tag scan reads a quoted value as one unit, but when the tag itself sits inside a comment, a bogus comment, a CDATA section or a raw-text element, the browser can end that context inside the value and read the rest as markup. With no "<" left in any attribute, nothing after such an end can open a tag that the scan did not also see.
      */
     protected static function stripUnsafeAttributes($attributes)
     {
@@ -551,7 +554,7 @@ class HtmlBuilder
             '#' . self::ATTRIBUTE_PATTERN . '#iu',
             fn (array $attribute): string => preg_match(self::UNSAFE_ATTRIBUTE_NAME_PATTERN, $attribute[2])
                 ? $attribute[1]
-                : $attribute[1] . $attribute[2] . str_replace('<', '&lt;', $attribute[3]),
+                : $attribute[1] . str_replace('<', '&lt;', $attribute[2] . $attribute[3]),
             $attributes
         );
     }

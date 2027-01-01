@@ -193,6 +193,110 @@ class HtmlBuilderTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('<img', $result);
     }
 
+    public static function controlCharacterProvider()
+    {
+        $cases = [];
+
+        foreach (range(0x00, 0x20) as $code) {
+            $cases[sprintf('U+%04X', $code)] = [chr($code)];
+        }
+
+        return $cases;
+    }
+
+    /**
+     * Only tab, line feed, form feed, carriage return and space are whitespace in HTML. Any other control character belongs to the name or unquoted value it appears in, so a quote after it does not open a value, and a handler that follows is an attribute of its own.
+     *
+     * @dataProvider controlCharacterProvider
+     */
+    public function testCleanReadsControlCharactersAsABrowserDoes($character)
+    {
+        $isWhitespace = in_array($character, ["\t", "\n", "\f", "\r", ' '], true);
+
+        $templates = [
+            'before a double quoted value'  => '<img alt=%s"a onerror=alert(1) b">',
+            'before a single quoted value'  => "<img alt=%s'a onerror=alert(1) b'>",
+            'after a space, before a value' => '<img alt= %s"a onerror=alert(1) b">',
+            'before a space and a value'    => '<img alt=%s "a onerror=alert(1) b">',
+            'inside an unquoted value'      => '<img alt=a%sb="c onerror=alert(1) d">',
+            'inside the tag name'           => '<img%sb="c onerror=alert(1) d">',
+        ];
+
+        foreach ($templates as $position => $template) {
+            $html = sprintf($template, $character);
+            $result = with(new HtmlBuilder)->clean($html);
+
+            if ($isWhitespace) {
+                $this->assertSame($html, $result, $position);
+            } else {
+                $this->assertStringNotContainsString('onerror', $result, $position);
+            }
+        }
+    }
+
+    /**
+     * @dataProvider controlCharacterProvider
+     */
+    public function testCleanRemovesUnsafeAttributesBesideControlCharacters($character)
+    {
+        $templates = [
+            'after the tag name'     => '<img%s onerror=alert(1)>',
+            'before the name'        => '<img alt="a" %sonerror=alert(1)>',
+            'between two names'      => '<img alt%sonerror=alert(1)>',
+            'before the equals sign' => '<img alt="a" onerror%s=alert(1)>',
+            'after the equals sign'  => '<img alt="a" onerror=%salert(1)>',
+            'after a quoted value'   => '<img alt="a"%sonerror=alert(1)>',
+            'after a slash'          => '<img alt="a" /%sonerror=alert(1)>',
+        ];
+
+        foreach ($templates as $position => $template) {
+            $result = with(new HtmlBuilder)->clean(sprintf($template, $character));
+
+            $this->assertStringNotContainsString('onerror', $result, $position);
+        }
+    }
+
+    public static function equalsSignStartingANameProvider()
+    {
+        return [
+            'repeated equals signs'              => ['<img =="a b="c onerror=alert(1) d">'],
+            'repeated equals signs, whitespace'  => ['<img == "a b="c onerror=alert(1) d">'],
+            'repeated equals signs, slash'       => ['<img a/=="a b="c onerror=alert(1) d">'],
+            'separated equals signs'             => ['<img = = "a b="c onerror=alert(1) d">'],
+            'repeated equals signs, single'      => ["<img =='a b='c onerror=alert(1) d'>"],
+        ];
+    }
+
+    /**
+     * An "=" where a name is expected starts that name, so a second one is followed by a value.
+     *
+     * @dataProvider equalsSignStartingANameProvider
+     */
+    public function testCleanReadsAnEqualsSignAsTheStartOfAName($html)
+    {
+        $result = with(new HtmlBuilder)->clean($html);
+
+        $this->assertStringNotContainsString('onerror', $result);
+    }
+
+    public static function lessThanInANameProvider()
+    {
+        return [
+            'after a comment ends in a value' => ['<!--<p title="-->" a<img="b onerror=alert(1) c">'],
+            'name the browser reads as text'  => ["<\u{17F} a<img=\"b onerror=alert(1) c\">"],
+        ];
+    }
+
+    /**
+     * @dataProvider lessThanInANameProvider
+     */
+    public function testCleanLeavesNoTagInsideAName($html)
+    {
+        $result = with(new HtmlBuilder)->clean($html);
+
+        $this->assertStringNotContainsString('<img', $result);
+    }
+
     public function testCleanEncodesLessThanInAValue()
     {
         $result = with(new HtmlBuilder)->clean('<img alt="a < b" title=\'<b>\' src="x.png">');
