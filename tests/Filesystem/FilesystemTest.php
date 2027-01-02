@@ -14,57 +14,51 @@ class FilesystemTest extends TestCase
     public function testUnique()
     {
         $cases = [
-            // File exists, make it unique
-            'winter_1.cms' => ['winter.cms', ['winter.cms', 'test_5']],
+            // Free paths are returned as provided
+            ['winter.cms', 'winter.cms', []],
+            ['winter.cms', 'winter.cms', ['winter_1.cms']],
 
-            // File already unique, return original
-            'winter.cms' => ['winter.cms', ['winter_1.cms']],
+            // The first free number is used
+            ['winter_1.cms', 'winter.cms', ['winter.cms']],
+            ['winter_2.cms', 'winter.cms', ['winter.cms', 'winter_1.cms', 'winter_3.cms']],
+            ['winter_1_1.cms', 'winter_1.cms', ['winter_1.cms']],
 
-            // Last index available is incremented
-            'winter_4.cms' => ['winter.cms', ['winter.cms', 'winter_1.cms', 'test_5', 'winter_3.cms']],
-            'winter_98.cms' => ['winter.cms', ['winter.cms', 'winter_97.cms', 'test_5', 'winter_1.cms']],
+            // Only the name changes, whichever directory separator is used
+            ['/media/v1.2/winter_1.cms', '/media/v1.2/winter.cms', ['/media/v1.2/winter.cms']],
+            ['media\\v1.2\\winter_1.cms', 'media\\v1.2\\winter.cms', ['media\\v1.2\\winter.cms']],
 
-            // Separator as space
-            'winter 1.cms' => ['winter.cms', ['winter.cms', 'winter_1.cms', 'test_5', 'winter_3.cms'], ' '],
-
-            // Names with a different prefix or a trailing extension are ignored
-            'winter_1.cms' => ['winter.cms', ['winter.cms', 'xwinter_2.cms']],
-            'winter_3.cms' => ['winter.cms', ['winter.cms', 'winter_2.cms.bak', 'winter_2.cms']],
-
-            // Falsy-looking names are valid
-            '0_1.txt' => ['0.txt', ['0.txt']],
-            'a.0' => ['a.0', ['a.1']],
-
-            // Regex special characters in the name, separator or extension are escaped
-            'a+b_1.cms' => ['a+b.cms', ['a+b.cms', 'aab_5.cms']],
-            'a.b_1.cms' => ['a.b.cms', ['a.b.cms', 'axb_5.cms']],
-            'winter.1.cms' => ['winter.cms', ['winter.cms', 'winterx3.cms'], '.'],
+            // Only the last extension is an extension, and not every name has one
+            ['winter.tar_1.gz', 'winter.tar.gz', ['winter.tar.gz']],
+            ['v1.2/README_1', 'v1.2/README', ['v1.2/README']],
+            ['media/.htaccess_1', 'media/.htaccess', ['media/.htaccess']],
+            ['été_1.txt', 'été.txt', ['été.txt']],
         ];
-        foreach ($cases as $output => $config) {
-            $this->assertSame($output, $this->filesystem->unique(...$config));
+
+        foreach ($cases as [$expected, $path, $taken]) {
+            $this->assertSame($expected, $this->filesystem->unique($path, fn ($path) => in_array($path, $taken, true)));
         }
     }
 
-    public function testUniqueIgnoresEmptyIndex()
+    public function testUniqueWithSeparator()
     {
-        $this->assertSame('foo_5.txt', $this->filesystem->unique('foo.txt', ['foo.txt', 'foo_.txt'], '_', 5, 2));
-        $this->assertSame('foo_2.txt', $this->filesystem->unique('foo.txt', ['foo.txt', 'foo_.txt', 'foo_0.txt'], '_', 5, 2));
-        $this->assertSame('foo_14.txt', $this->filesystem->unique('foo.txt', ['foo.txt', 'foo_.txt', 'foo_12.txt'], '_', 5, 2));
+        $this->assertSame('winter 1.cms', $this->filesystem->unique('winter.cms', fn ($path) => $path === 'winter.cms', ' '));
+    }
+
+    public function testUniqueDirectory()
+    {
+        $exists = fn ($path) => in_array($path, ['media/v1.2', 'media/v1.2_1'], true);
+
+        $this->assertSame('media/v1.2_2', $this->filesystem->unique('media/v1.2', $exists, directory: true));
     }
 
     /**
-     * @dataProvider provideInvalidSteps
+     * Whether two names are the same file is up to the callback, as it depends on where they are stored
      */
-    public function testUniqueRejectsInvalidStep($step)
+    public function testUniqueLeavesTheComparisonToTheCallback()
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $exists = fn ($path) => in_array(strtolower($path), ['winter.cms', 'winter_1.cms'], true);
 
-        $this->filesystem->unique('foo.txt', ['foo.txt', 'foo_1.txt'], '_', 1, $step);
-    }
-
-    public static function provideInvalidSteps()
-    {
-        return [[0], [-1]];
+        $this->assertSame('WINTER_2.cms', $this->filesystem->unique('WINTER.cms', $exists));
     }
 
     /**
