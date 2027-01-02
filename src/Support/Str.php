@@ -165,11 +165,11 @@ class Str extends StrHelper
         }
 
         foreach ($items as $item) {
-            if (!preg_match('/(.*?)' . $str . $separator . '(\d*$)/', $item, $matches)) {
+            if (!preg_match('/^' . preg_quote($str . $separator, '/') . '(\d+)$/D', $item, $matches)) {
                 continue;
             }
 
-            $indexes[] = (int) $matches[2];
+            $indexes[] = (int) $matches[1];
         }
 
         return $str . $separator . (max($indexes) + $step);

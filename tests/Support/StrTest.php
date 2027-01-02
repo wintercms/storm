@@ -31,5 +31,12 @@ class StrTest extends TestCase
 
         // String modified to be the provided step higher than the highest index identified with the provided separator
         $this->assertSame('winter_cms 5', Str::unique('winter_cms', ['winter_cms', 'winter_cms 1', 'test_5', 'winter_cms 3'], ' ', 2));
+
+        // Special characters are matched literally
+        $this->assertSame('Photos (2024)_2', Str::unique('Photos (2024)', ['Photos (2024)', 'Photos (2024)_1']));
+        $this->assertSame('a/b_2', Str::unique('a/b', ['a/b', 'a/b_1']));
+
+        // Items that only end with the string are ignored
+        $this->assertSame('docs_1', Str::unique('docs', ['docs', 'mydocs_7']));
     }
 }
