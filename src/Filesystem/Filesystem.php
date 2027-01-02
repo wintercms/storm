@@ -232,53 +232,32 @@ class Filesystem extends FilesystemBase
     }
 
     /**
-     * Apply a unique index to a filename from provided list i.e.
-     * winter.txt, [winter.txt] -> winter_1.txt
-     * winter.txt, [winter.txt, winter_1.txt, winter_2.txt] -> winter_3.txt
-     * winter.txt, [winter.txt, winter_1.txt, winter_3.txt] -> winter_4.txt
-     * winter.txt, [winter_1.txt, winter_3.txt] -> winter.txt
+     * Returns the provided path, or the first free numbered variation of it if it is already taken.
      *
-     * If the filename does not exist in the list, it will be returned as-is.
+     * winter.txt -> winter_1.txt -> winter_2.txt
+     *
+     * Example usage:
+     *
+     *     File::unique('media/winter.txt', $disk->exists(...));
+     *
+     * @param callable(string): bool $exists Whether a path is taken; called for each variation until one is free.
+     * @param bool $directory Number the end of the name, as a dot in a directory name does not start an extension.
      */
-    public function unique(string $str, array $list, string $separator = '_', int $starting = 1, int $step = 1): string
+    public function unique(string $path, callable $exists, string $separator = '_', bool $directory = false): string
     {
-        $indexes = [];
+        $name = $path;
+        $extension = '';
 
-        $info = pathinfo($str);
-
-        if ($info['filename'] === '' || ($info['extension'] ?? '') === '') {
-            throw new \InvalidArgumentException('$str must be a file name');
+        // Not pathinfo(), so that the rest of the path is kept as provided. A leading dot is part of the name.
+        if (!$directory && preg_match('/^(.*[^\/\\\\])(\.[^.\/\\\\]+)$/s', $path, $matches)) {
+            [, $name, $extension] = $matches;
         }
 
-        if ($step < 1) {
-            throw new \InvalidArgumentException('$step must be greater than zero');
+        for ($index = 1; $exists($path); $index++) {
+            $path = $name . $separator . $index . $extension;
         }
 
-        if ($starting < 0) {
-            throw new \InvalidArgumentException('$starting must be zero or greater');
-        }
-
-        if (!in_array($str, $list, true)) {
-            return $str;
-        }
-
-        $pattern = '/^' . preg_quote($info['filename'], '/') . preg_quote($separator, '/') . '(\d+)\.' . preg_quote($info['extension'], '/') . '$/';
-
-        foreach ($list as $item) {
-            if (!preg_match($pattern, $item, $matches)) {
-                continue;
-            }
-
-            $indexes[] = (int) $matches[1];
-        }
-
-        if (!empty($indexes) && max($indexes) > PHP_INT_MAX - $step) {
-            throw new \OverflowException('The next index for $str exceeds PHP_INT_MAX.');
-        }
-
-        return empty($indexes)
-            ? $info['filename'] . $separator . $starting . '.' . $info['extension']
-            : $info['filename'] . $separator . (max($indexes) + $step) . '.' . $info['extension'];
+        return $path;
     }
 
     /**
